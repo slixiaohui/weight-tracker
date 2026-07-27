@@ -1,4 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#2a78d6" />
-  <path d="M5 22.5 L11.5 15 L17 19 L27 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- 与 apple-touch-icon 同构：白底 + 蓝圆点星座 -->
+  <rect width="32" height="32" fill="#ffffff"/>
+  <g fill="#2a78d6">
+    <circle cx="16" cy="16" r="3.2"/>
+    <circle cx="12.2" cy="13.4" r="2.4"/>
+    <circle cx="19.8" cy="13.6" r="2.3"/>
+    <circle cx="11.6" cy="18.8" r="2.2"/>
+    <circle cx="20.2" cy="18.6" r="2.1"/>
+    <circle cx="16" cy="10.6" r="1.8"/>
+    <circle cx="16" cy="21.4" r="1.7"/>
+    <circle cx="9.2" cy="16" r="1.5"/>
+    <circle cx="22.8" cy="16" r="1.5"/>
+    <circle cx="12.8" cy="10.2" r="1.1"/>
+    <circle cx="19.4" cy="10.4" r="1.0"/>
+    <circle cx="12.6" cy="21.8" r="1.0"/>
+    <circle cx="19.6" cy="21.6" r="1.0"/>
+    <circle cx="8.4" cy="12.4" r="0.85"/>
+    <circle cx="23.6" cy="12.6" r="0.85"/>
+    <circle cx="8.6" cy="19.6" r="0.8"/>
+    <circle cx="23.4" cy="19.4" r="0.8"/>
+  </g>
 </svg>
