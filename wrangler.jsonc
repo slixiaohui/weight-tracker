@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "weight-tracker",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-07-27",
+  "assets": {
+    // directory 由 @cloudflare/vite-plugin 自动指向构建产物
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "weight-tracker-db",
+      "database_id": "38d3472e-ce2c-4fc3-a18f-2af35440b5c6"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
