@@ -312,40 +312,74 @@ select {
 .tooltip {
   position: absolute;
   pointer-events: none;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  box-shadow: 0 2px 12px rgba(11, 11, 11, 0.16);
-  padding: 7px 10px;
+  background: var(--series-1);
+  color: #fff;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(11, 11, 11, 0.22);
+  padding: 6px 16px 6px 6px;
   white-space: nowrap;
   transform: translate(-50%, -100%);
   z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* 指向数据点的小尖角 */
+.tooltip::after {
+  content: '';
+  position: absolute;
+  /* 气泡被边缘挡回来时，尖角照样落在数据点上 */
+  left: calc(50% + var(--caret-dx, 0px));
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  background: var(--series-1);
+  border-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
+  z-index: -1;
 }
 
 .tooltip.below {
   transform: translate(-50%, 0);
 }
 
+.tooltip.below::after {
+  bottom: auto;
+  top: -4px;
+}
+
+.tooltip-badge {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  /* 贴在蓝色气泡上，两个主题都要白底，不能跟着卡片底色走 */
+  background: #fff;
+  color: var(--series-1);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tooltip-body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
 .tooltip-value {
   font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tooltip-key {
-  display: inline-block;
-  width: 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--series-1);
 }
 
 .tooltip-label {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.78);
   font-variant-numeric: tabular-nums;
 }
 

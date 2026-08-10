@@ -24,6 +24,48 @@ function niceTicks(min: number, max: number, count: number): number[] {
   return ticks
 }
 
+/**
+ * 单调三次插值（Fritsch–Carlson）转成 SVG 贝塞尔路径。
+ * 用单调版而不是 Catmull-Rom：曲线不会冲过相邻两点的取值区间，
+ * 也就是说图上任何一处都不会画出比实际记录更低或更高的体重。
+ */
+function smoothPath(pts: { x: number; y: number }[]): string {
+  const n = pts.length
+  if (n === 0) return ''
+  if (n === 1) return `M${pts[0].x.toFixed(2)},${pts[0].y.toFixed(2)}`
+
+  const dx: number[] = []
+  const slope: number[] = []
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = pts[i + 1].x - pts[i].x
+    slope[i] = dx[i] === 0 ? 0 : (pts[i + 1].y - pts[i].y) / dx[i]
+  }
+
+  const m: number[] = new Array(n)
+  m[0] = slope[0]
+  m[n - 1] = slope[n - 2]
+  for (let i = 1; i < n - 1; i++) {
+    if (slope[i - 1] * slope[i] <= 0) {
+      m[i] = 0 // 拐点处压平，避免过冲
+    } else {
+      const w1 = 2 * dx[i] + dx[i - 1]
+      const w2 = dx[i] + 2 * dx[i - 1]
+      m[i] = (w1 + w2) / (w1 / slope[i - 1] + w2 / slope[i])
+    }
+  }
+
+  let d = `M${pts[0].x.toFixed(2)},${pts[0].y.toFixed(2)}`
+  for (let i = 0; i < n - 1; i++) {
+    const t = dx[i] / 3
+    const c1x = pts[i].x + t
+    const c1y = pts[i].y + m[i] * t
+    const c2x = pts[i + 1].x - t
+    const c2y = pts[i + 1].y - m[i + 1] * t
+    d += ` C${c1x.toFixed(2)},${c1y.toFixed(2)} ${c2x.toFixed(2)},${c2y.toFixed(2)} ${pts[i + 1].x.toFixed(2)},${pts[i + 1].y.toFixed(2)}`
+  }
+  return d
+}
+
 export default function Chart({ entries, target }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -128,20 +170,27 @@ export default function Chart({ entries, target }: Props) {
   }
 
   const activePoint = geom && active != null ? geom.points[active] : null
+
+  // 气泡贴着画布边缘时要往回收，但尖角仍要指着数据点，所以把偏移量单独算出来
+  const TOOLTIP_HALF = 100
+  const tooltipX = activePoint
+    ? Math.min(Math.max(activePoint.x, TOOLTIP_HALF), Math.max(width - TOOLTIP_HALF, TOOLTIP_HALF))
+    : 0
+  const caretDx = activePoint
+    ? Math.max(Math.min(activePoint.x - tooltipX, TOOLTIP_HALF - 20), -(TOOLTIP_HALF - 20))
+    : 0
   const targetY = geom && target != null ? geom.scaleY(target) : null
   // 目标线贴着顶部时，标签改放到线下方，免得被裁掉
   const targetLabelBelow = targetY != null && targetY < MARGIN.top + 14
 
-  const linePath = geom
-    ? geom.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')
-    : ''
+  const linePath = geom ? smoothPath(geom.points) : ''
   const areaPath =
     geom && geom.points.length > 1
       ? `${linePath} L${geom.points[geom.points.length - 1].x.toFixed(2)},${geom.bottom} L${geom.points[0].x.toFixed(2)},${geom.bottom} Z`
       : ''
 
-  // 点太密时不画中间的圆点，只留端点，否则连成一坨
-  const showDots = geom ? geom.points.length <= 20 : false
+  // 每条记录都画点；点密的时候只缩小，不省略
+  const dense = geom ? geom.points.length > 20 : false
 
   const xTickIndexes = geom
     ? geom.points.length === 1
@@ -166,6 +215,14 @@ export default function Chart({ entries, target }: Props) {
           onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
         >
+          <defs>
+            <linearGradient id="weight-area-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--series-1)" stopOpacity={0.34} />
+              <stop offset="55%" stopColor="var(--series-1)" stopOpacity={0.12} />
+              <stop offset="100%" stopColor="var(--series-1)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+
           {/* 网格线与纵轴刻度 */}
           {geom.yTicks.map((tick) => {
             const y = geom.scaleY(tick)
@@ -212,30 +269,29 @@ export default function Chart({ entries, target }: Props) {
             </g>
           )}
 
-          {/* 面积淡色铺底 + 折线 */}
-          {areaPath && <path d={areaPath} fill="var(--series-1)" opacity={0.1} />}
+          {/* 渐变面积 + 平滑曲线 */}
+          {areaPath && <path d={areaPath} fill="url(#weight-area-fill)" />}
           <path
             d={linePath}
             fill="none"
             stroke="var(--series-1)"
-            strokeWidth={2}
+            strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"
           />
 
-          {/* 数据点：端点始终画，中间点稀疏时才画 */}
+          {/* 数据点：每条记录都画，密的时候画小一点 */}
           {geom.points.map((p, i) => {
             const isEnd = i === geom.points.length - 1
-            if (!showDots && !isEnd) return null
             return (
               <circle
                 key={p.entry.id}
                 cx={p.x}
                 cy={p.y}
-                r={isEnd ? 4.5 : 4}
+                r={isEnd ? 4.5 : dense ? 2.6 : 3.6}
                 fill="var(--series-1)"
                 stroke="var(--surface-1)"
-                strokeWidth={2}
+                strokeWidth={dense && !isEnd ? 1.2 : 2}
               />
             )
           })}
@@ -279,20 +335,23 @@ export default function Chart({ entries, target }: Props) {
       {activePoint && geom && (
         <div
           // 数据点靠近顶部时，气泡翻到点的下方，否则会溢出卡片盖住标题
-          className={`tooltip${activePoint.y < 62 ? ' below' : ''}`}
-          style={{
-            left: Math.min(Math.max(activePoint.x, 52), width - 52),
-            top: activePoint.y + (activePoint.y < 62 ? 14 : -14),
-          }}
+          className={`tooltip${activePoint.y < 68 ? ' below' : ''}`}
+          style={
+            {
+              left: tooltipX,
+              top: activePoint.y + (activePoint.y < 68 ? 16 : -16),
+              '--caret-dx': `${caretDx.toFixed(1)}px`,
+            } as React.CSSProperties
+          }
         >
-          <div className="tooltip-value">
-            <span className="tooltip-key" />
-            {fmtWeight(activePoint.entry.weight)} kg
-          </div>
-          <div className="tooltip-label">
-            {formatFullDate(activePoint.entry.date)}
-            {activePoint.entry.sameDayCount > 1 && ` · 当天 ${activePoint.entry.sameDayCount} 次，取最新`}
-          </div>
+          <span className="tooltip-badge">{activePoint.entry.date.slice(8, 10)}</span>
+          <span className="tooltip-body">
+            <span className="tooltip-value">{fmtWeight(activePoint.entry.weight)} kg</span>
+            <span className="tooltip-label">
+              {formatFullDate(activePoint.entry.date)}
+              {activePoint.entry.sameDayCount > 1 && ` · 当天 ${activePoint.entry.sameDayCount} 次`}
+            </span>
+          </span>
         </div>
       )}
     </div>
